@@ -1,0 +1,37 @@
+{
+  "beep": {
+    "sounds": [
+      "bedwatch:beep"
+    ]
+  },
+  "intruder": {
+    "sounds": [
+      "bedwatch:intruder"
+    ]
+  },
+  "near": {
+    "sounds": [
+      "bedwatch:near"
+    ]
+  },
+  "sneak": {
+    "sounds": [
+      "bedwatch:sneak"
+    ]
+  },
+  "bow": {
+    "sounds": [
+      "bedwatch:bow"
+    ]
+  },
+  "arrow": {
+    "sounds": [
+      "bedwatch:arrow"
+    ]
+  },
+  "fireball": {
+    "sounds": [
+      "bedwatch:fireball"
+    ]
+  }
+}

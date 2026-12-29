@@ -1,0 +1,8 @@
+{
+  "key.category.bedwatch.main": "BedWatch",
+  "key.bedwatch.set_bed": "Set bed (look at it)",
+  "key.bedwatch.clear_bed": "Clear bed",
+  "key.bedwatch.toggle": "Turn BedWatch on/off",
+  "key.bedwatch.menu": "Open BedWatch menu",
+  "key.bedwatch.teammate": "Mark/unmark looked-at player as teammate"
+}

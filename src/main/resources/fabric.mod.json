@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "bedwatch",
+  "version": "${version}",
+  "name": "BedWatch",
+  "description": "Bed and player proximity warnings with a configurable HUD.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.bedwatch.BedWatchClient"],
+    "modmenu": ["com.bedwatch.compat.ModMenuIntegration"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*",
+    "cloth-config2": "*"
+  },
+  "recommends": { "modmenu": "*" }
+}
