@@ -6,7 +6,7 @@ Client-only bed and player warnings for BedWars.
 commonly ban that. Ask Mineberry staff before using it there. "Only things I can directly see"
 limits what it reports, but does not make it approved.
 
-**Status:** this source has not been compiled or run in game yet.
+**Status:** builds on GitHub Actions; not yet tested in game.
 
 ## Get the .jar without installing anything
 1. Create a new repository on github.com.
