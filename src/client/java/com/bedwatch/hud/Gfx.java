@@ -82,14 +82,14 @@ public final class Gfx {
         g.pose().pushMatrix();
         g.pose().translate((float) x, (float) y);
         g.pose().rotate((float) angle);
-        g.pose().scale((float) (size / 48), (float) (size / 48));
+        g.pose().scale((float) (size / 96), (float) (size / 96));
         draw(g, arrow, -48, -48, 96, 96, 96, 96, color);
         g.pose().popMatrix();
     }
 
-    /** Tip at the top, two swept wings and a notch at the bottom. */
+    /** Tip at the top, two swept wings and a notch at the bottom. size in arrow() is its full width. */
     private static boolean inArrow(double x, double y, double scale) {
         double px = Math.abs(x) / scale, py = y / scale;
-        return py >= -0.95 + px * 2.1 && py <= 0.72 - px * 0.55 + Math.max(0, px - 0.55) * 0.2;
+        return py >= -0.95 + px * 2 && py <= 0.35 + px * 0.6;
     }
 }
