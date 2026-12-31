@@ -5,7 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -17,6 +18,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
@@ -30,11 +32,15 @@ public final class Detector {
     public record Blip(Player player, Vec3 pos, boolean teammate, boolean[] under, Motion motion) {}
     public record Threat(String name, int distance, String direction, int color, String holding, Motion motion) {}
     /** Closest enemy, for the 360 view. ring: blocks under them at 16 world angles. */
-    public record Focus(Player player, int distance, boolean[][] floor, Motion motion) {}
+    /** blocks: map colors (0 = empty) of the cube of blocks around them, starting at (x, y, z). */
+    public record Focus(Player player, int distance, int[][][] blocks, int x, int y, int z, Motion motion) {}
+    public record Stock(int iron, int gold, int diamond, int emerald, int blocks, int seconds) {}
     /** An arrow in flight. victim is null if it is not predicted to hit a player. */
     public record Shot(Entity arrow, Vec3 velocity, Player victim, String heading, String direction,
                        int distance, int danger, long seen) {}
-    public static final int FLOOR = 9; // blocks along each side of the floor under the 360 view
+    private static Stock stock;
+    private static long matchStart;
+    private static int lastBlocks;
     public record Banner(AlertType type, String text, long start, long until) {}
     /** Nearest enemy for the proximity meter. trend: 1 closing in, -1 leaving, 0 holding. */
     public record Proximity(double distance, int range, int trend, String direction, boolean toBed) {}
@@ -71,6 +77,7 @@ public final class Detector {
     public static List<Threat> threats() { return threats; }
     public static Focus focus() { return focus; }
     public static List<Shot> shots() { return shots; }
+    public static Stock stock() { return stock; }
     /** The shot the chase camera follows. Held for 1.5s after it lands so you can see it. */
     public static Shot chase() { return chase != null && now - chaseSeen <= 30 ? chase : null; }
     public static boolean highlighting() { return bed != null && highlightUntil > now; }
@@ -140,6 +147,7 @@ public final class Detector {
         if (mc.level != lastLevel) {
             if (cfg.clearBedOnWorldChange) bed = null;
             openFaces = null;
+            matchStart = now;
             spawnColor = null;
             manualBed = false;
             highlightUntil = 0;
@@ -155,7 +163,8 @@ public final class Detector {
         if (!cfg.enabled || me == null || mc.level == null || me.isSpectator() || !me.isAlive()) return;
 
         autoBed(mc, me, cfg);
-        if (highlighting()) sparkle(mc);
+        if (highlighting()) outline(mc);
+        countStock(me, cfg);
 
         Vec3 bedPos = bed == null ? null : Vec3.atCenterOf(bed);
         Player nearest = null;
@@ -241,16 +250,21 @@ public final class Detector {
         playerPositions = positions;
         threats.sort(Comparator.comparingInt(Threat::distance));
         if (closest != null) {
-            boolean[][] floor = new boolean[FLOOR][FLOOR];
-            for (int x = 0; x < FLOOR; x++) {
-                for (int z = 0; z < FLOOR; z++) {
-                    BlockPos at = BlockPos.containing(closest.getX() + x - FLOOR / 2, closest.getY() - 0.5,
-                            closest.getZ() + z - FLOOR / 2);
-                    floor[x][z] = !mc.level.getBlockState(at).canBeReplaced()
-                            || !mc.level.getBlockState(at.below()).canBeReplaced();
+            int bx = Mth.floor(closest.getX()) - 3, by = Mth.floor(closest.getY() + 0.01) - 3,
+                    bz = Mth.floor(closest.getZ()) - 3;
+            int[][][] around = new int[7][5][7];
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            for (int x = 0; x < 7; x++) {
+                for (int y = 0; y < 5; y++) {
+                    for (int z = 0; z < 7; z++) {
+                        BlockState block = mc.level.getBlockState(at.set(bx + x, by + y, bz + z));
+                        if (block.isAir() || block.canBeReplaced()) continue;
+                        int color = block.getMapColor(mc.level, at).col;
+                        around[x][y][z] = color == 0 ? 0xB0B8C0 : color; // glass has no map color
+                    }
                 }
             }
-            focus = new Focus(closest, (int) closestDistance, floor, closestMotion);
+            focus = new Focus(closest, (int) closestDistance, around, bx, by, bz, closestMotion);
         }
         updateProximity(me, nearest, nearestDistance, nearestToBed, cfg);
         checkProjectiles(mc, me, bedPos, cfg);
@@ -438,6 +452,7 @@ public final class Detector {
         noArmorTicks = 0;
         if (!cfg.autoBed || color == null || manualBed) return;
         if (!color.equals(spawnColor)) {
+            matchStart = now;
             spawnColor = color;
             bed = null;
             openFaces = null;
@@ -463,15 +478,36 @@ public final class Detector {
         if (cfg.bedHighlight) highlightUntil = now + cfg.bedHighlightSeconds * 20L;
     }
 
-    /** A column and ring of particles on your bed, visible only to you. */
-    private static void sparkle(Minecraft mc) {
-        if (now % 4 != 0) return;
-        double x = bed.getX() + 0.5, y = bed.getY() + 0.7, z = bed.getZ() + 0.5;
-        for (int i = 0; i < 6; i++) mc.level.addParticle(ParticleTypes.END_ROD, x, y + i * 0.6, z, 0, 0.02, 0);
-        for (int i = 0; i < 8; i++) {
-            double a = i * Math.PI / 4 + now * 0.05;
-            mc.level.addParticle(ParticleTypes.HAPPY_VILLAGER, x + Math.cos(a) * 1.5, y, z + Math.sin(a) * 1.5, 0, 0, 0);
+    /** A box drawn around both halves of your bed, visible only to you. */
+    private static void outline(Minecraft mc) {
+        BlockState state = mc.level.getBlockState(bed);
+        AABB box = new AABB(bed);
+        if (state.getBlock() instanceof BedBlock) {
+            box = box.minmax(new AABB(bed.relative(BedBlock.getConnectedDirection(state))));
         }
+        box = new AABB(box.minX, box.minY, box.minZ, box.maxX, box.minY + 0.6, box.maxZ).inflate(0.03);
+        int color = BedWatchConfig.get().bedColor;
+        try (var ignored = mc.collectPerTickGizmos()) {
+            Gizmos.cuboid(box, GizmoStyle.strokeAndFill(color, 3f, (color & 0xFFFFFF) | 0x38000000)).setAlwaysOnTop();
+        }
+    }
+
+    private static void countStock(Player me, BedWatchConfig cfg) {
+        int iron = 0, gold = 0, diamond = 0, emerald = 0, blocks = 0;
+        for (int i = 0; i < me.getInventory().getContainerSize(); i++) {
+            ItemStack item = me.getInventory().getItem(i);
+            if (item.is(Items.IRON_INGOT)) iron += item.getCount();
+            else if (item.is(Items.GOLD_INGOT)) gold += item.getCount();
+            else if (item.is(Items.DIAMOND)) diamond += item.getCount();
+            else if (item.is(Items.EMERALD)) emerald += item.getCount();
+            else if (item.getItem() instanceof BlockItem) blocks += item.getCount();
+        }
+        stock = new Stock(iron, gold, diamond, emerald, blocks, (int) ((now - matchStart) / 20));
+        // only once, at the moment you drop below the limit
+        if (cfg.lowBlockWarning && blocks > 0 && blocks < cfg.lowBlockCount && lastBlocks >= cfg.lowBlockCount) {
+            raise(AlertType.LOW_BLOCKS, "blocks" + now, "Only " + blocks + " blocks left");
+        }
+        lastBlocks = blocks;
     }
 
     /** Closest point of the flight path to the target. Arrows get extra height slack because they drop. */

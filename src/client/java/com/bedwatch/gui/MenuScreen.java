@@ -14,7 +14,7 @@ import java.util.function.BooleanSupplier;
 
 /** Dashboard: click a card to switch a feature on or off. Add new cards in init(). */
 public class MenuScreen extends Screen {
-    private static final int W = 320, H = 216;
+    private static final int W = 320, H = 246;
 
     private record Card(int x, int y, int w, int h, String name, BooleanSupplier state, Runnable action) {}
 
@@ -37,21 +37,25 @@ public class MenuScreen extends Screen {
             Detector.reset();
         }));
         String[] names = {"Radar", "Pointer", "Enemy view", "Enemy list", "Arrow alerts",
-                "Arrow markers", "Arrow cam", "Proximity", "Beeper", "Auto bed", "Edge flash", "Leather only"};
+                "Arrow markers", "Arrow cam", "Proximity", "Beeper", "Auto bed", "Edge flash", "Leather only",
+                "Resources", "Bed outline", "Block warning"};
         BooleanSupplier[] states = {() -> c.radar, () -> c.pointer, () -> c.camera, () -> c.enemyList,
                 () -> c.arrowFeed, () -> c.arrowMarkers, () -> c.arrowCam, () -> c.proximityHud,
-                () -> c.proximityBeep, () -> c.autoBed, () -> c.edgeFlash, () -> c.onlyLeatherArmor};
+                () -> c.proximityBeep, () -> c.autoBed, () -> c.edgeFlash, () -> c.onlyLeatherArmor,
+                () -> c.resourcePanel, () -> c.bedHighlight, () -> c.lowBlockWarning};
         Runnable[] actions = {() -> c.radar = !c.radar, () -> c.pointer = !c.pointer, () -> c.camera = !c.camera,
                 () -> c.enemyList = !c.enemyList, () -> c.arrowFeed = !c.arrowFeed,
                 () -> c.arrowMarkers = !c.arrowMarkers, () -> c.arrowCam = !c.arrowCam,
                 () -> c.proximityHud = !c.proximityHud, () -> c.proximityBeep = !c.proximityBeep,
                 () -> c.autoBed = !c.autoBed, () -> c.edgeFlash = !c.edgeFlash,
-                () -> c.onlyLeatherArmor = !c.onlyLeatherArmor};
+                () -> c.onlyLeatherArmor = !c.onlyLeatherArmor,
+                () -> c.resourcePanel = !c.resourcePanel, () -> c.bedHighlight = !c.bedHighlight,
+                () -> c.lowBlockWarning = !c.lowBlockWarning};
         for (int i = 0; i < names.length; i++) {
             cards.add(new Card(left + (i % 3) * 102, top + 36 + (i / 3) * 30, 96, 26, names[i], states[i], actions[i]));
         }
 
-        int y = top + 160;
+        int y = top + 190;
         cards.add(new Card(left, y, 147, 22, "All settings and colors", null,
                 () -> minecraft.setScreen(ConfigScreens.create(this))));
         cards.add(new Card(left + 153, y, 147, 22, "Move and resize HUD", null,

@@ -12,6 +12,7 @@ public enum AlertType {
     HOLDING("Enemy holding fireball/TNT", "bedwatch:sneak", 0xFFFF9040),
     BOW_DRAW("Enemy drawing bow", "bedwatch:bow", 0xFFFFD000),
     SNEAKING("Sneaking enemy", "bedwatch:sneak", 0xFFB060FF),
+    LOW_BLOCKS("Running low on blocks", "bedwatch:sneak", 0xFFFFE060),
     PLAYER_NEAR("Enemy near you", "bedwatch:near", 0xFF30C8FF);
 
     public final String label;

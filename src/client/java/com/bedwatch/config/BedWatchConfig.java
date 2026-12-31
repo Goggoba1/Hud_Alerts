@@ -17,7 +17,6 @@ import java.util.Map;
 public class BedWatchConfig {
     public enum BeepTarget { BED, ME, WHICHEVER_IS_CLOSER }
     public enum RadarMode { FOLLOW_MY_VIEW, NORTH_UP }
-    public enum RadarView { TILTED_3D, FLAT_2D }
     public enum CameraMode { AS_I_SEE_THEM, SPIN }
 
     // General
@@ -66,10 +65,15 @@ public class BedWatchConfig {
     public int teamColor = 0xFF4080FF;
     public int enemyColor = 0xFFFF3030;
 
-    public RadarView radarView = RadarView.TILTED_3D;
     public boolean radarBlockArcs = true;
 
-    public int radarTilt = 80;
+
+    // Resource counter and block warning
+    public boolean resourcePanel = true;
+    public boolean lowBlockWarning = true;
+    public int lowBlockCount = 16;
+    public HudSpot resourceSpot = new HudSpot(0.5f, 0.82f, 100);
+    public int layoutVersion = 0;
 
     // Bed finding
     public boolean autoBed = true;
@@ -84,7 +88,6 @@ public class BedWatchConfig {
     public boolean arrowCam = true;
     public boolean arrowCamMyShots = true;
     public CameraMode cameraMode = CameraMode.AS_I_SEE_THEM;
-    public int ditherColor = 0xFFB8C4D8;
 
     // 360 camera on the closest enemy
     public boolean camera = true;
@@ -105,7 +108,7 @@ public class BedWatchConfig {
     public int bannerSeconds = 2;
 
     // HUD placement: position as a fraction of the free screen space (0..1), scale in percent
-    public HudSpot radarSpot = new HudSpot(0.99f, 0.02f, 100);
+    public HudSpot radarSpot = new HudSpot(0.995f, 0.0f, 100);
     public HudSpot meterSpot = new HudSpot(0.5f, 0.72f, 100);
     public HudSpot bannerSpot = new HudSpot(0.5f, 0.18f, 100);
 
@@ -142,6 +145,19 @@ public class BedWatchConfig {
         }
     }
 
+    /** Default positions, kept clear of a top-left minimap and the right-hand scoreboard. */
+    public void resetLayout() {
+        radarSpot = new HudSpot(0.995f, 0.0f, 100);
+        listSpot = new HudSpot(0.005f, 0.34f, 100);
+        cameraSpot = new HudSpot(0.005f, 0.62f, 100);
+        pointerSpot = new HudSpot(0.5f, 0.24f, 100);
+        meterSpot = new HudSpot(0.5f, 0.70f, 100);
+        bannerSpot = new HudSpot(0.5f, 0.10f, 100);
+        arrowFeedSpot = new HudSpot(0.995f, 0.73f, 100);
+        arrowCamSpot = new HudSpot(0.995f, 1.0f, 100);
+        resourceSpot = new HudSpot(0.5f, 0.82f, 100);
+    }
+
     public AlertSettings alert(AlertType type) {
         return alerts.computeIfAbsent(type, AlertSettings::defaults);
     }
@@ -163,6 +179,10 @@ public class BedWatchConfig {
             }
         } catch (Exception e) {
             System.err.println("[BedWatch] Could not read config, using defaults: " + e);
+        }
+        if (instance.layoutVersion < 3) {
+            instance.resetLayout();
+            instance.layoutVersion = 3;
         }
         for (AlertType t : AlertType.values()) instance.alert(t);
         save();

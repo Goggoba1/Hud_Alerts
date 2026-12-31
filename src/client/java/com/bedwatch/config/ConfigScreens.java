@@ -69,10 +69,7 @@ public final class ConfigScreens {
         page.addEntry(eb.startEnumSelector(text("Rotation"), BedWatchConfig.RadarMode.class, c.radarMode)
                 .setDefaultValue(d.radarMode).setSaveConsumer(v -> c.radarMode = v).build());
         slider("Radar range (blocks)", c.radarRange, d.radarRange, 10, 64, v -> c.radarRange = v);
-        page.addEntry(eb.startEnumSelector(text("View"), BedWatchConfig.RadarView.class, c.radarView)
-                .setDefaultValue(d.radarView).setSaveConsumer(v -> c.radarView = v).build());
         toggle("Half circle showing blocks under players", c.radarBlockArcs, d.radarBlockArcs, v -> c.radarBlockArcs = v);
-        slider("3D tilt % (100 = flat)", c.radarTilt, d.radarTilt, 50, 100, v -> c.radarTilt = v);
         toggle("Show teammates", c.radarShowTeammates, d.radarShowTeammates, v -> c.radarShowTeammates = v);
         color("Background", c.radarBackground, d.radarBackground, v -> c.radarBackground = v);
         color("Outer ring", c.radarRing, d.radarRing, v -> c.radarRing = v);
@@ -88,13 +85,15 @@ public final class ConfigScreens {
         slider("Seconds per full turn", c.cameraSecondsPerTurn, d.cameraSecondsPerTurn, 3, 30, v -> c.cameraSecondsPerTurn = v);
         page.addEntry(eb.startEnumSelector(text("Enemy view rotation"), BedWatchConfig.CameraMode.class, c.cameraMode)
                 .setDefaultValue(d.cameraMode).setSaveConsumer(v -> c.cameraMode = v).build());
-        color("Dithered floor", c.ditherColor, d.ditherColor, v -> c.ditherColor = v);
         toggle("Pointer to closest enemy", c.pointer, d.pointer, v -> c.pointer = v);
         color("Pointer color", c.pointerColor, d.pointerColor, v -> c.pointerColor = v);
         toggle("Arrow notifications", c.arrowFeed, d.arrowFeed, v -> c.arrowFeed = v);
         toggle("Markers pointing at arrows", c.arrowMarkers, d.arrowMarkers, v -> c.arrowMarkers = v);
         toggle("Arrow chase camera", c.arrowCam, d.arrowCam, v -> c.arrowCam = v);
         toggle("Chase camera for my own shots", c.arrowCamMyShots, d.arrowCamMyShots, v -> c.arrowCamMyShots = v);
+        toggle("Resource and block counter", c.resourcePanel, d.resourcePanel, v -> c.resourcePanel = v);
+        toggle("Low block warning", c.lowBlockWarning, d.lowBlockWarning, v -> c.lowBlockWarning = v);
+        slider("Warn below this many blocks", c.lowBlockCount, d.lowBlockCount, 4, 64, v -> c.lowBlockCount = v);
         toggle("Enemy list", c.enemyList, d.enemyList, v -> c.enemyList = v);
         slider("Enemies listed", c.enemyListSize, d.enemyListSize, 1, 6, v -> c.enemyListSize = v);
 

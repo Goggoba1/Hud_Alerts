@@ -33,31 +33,18 @@ public class HudEditScreen extends Screen {
                 new Element(c.listSpot, HudRenderer.LIST_W, HudRenderer.LIST_H, "Enemy list"),
                 new Element(c.pointerSpot, HudRenderer.POINTER_W, HudRenderer.POINTER_H, "Pointer"),
                 new Element(c.arrowFeedSpot, HudRenderer.FEED_W, HudRenderer.FEED_H, "Arrows"),
-                new Element(c.arrowCamSpot, HudRenderer.CHASE_W, HudRenderer.CHASE_H, "Arrow cam")};
+                new Element(c.arrowCamSpot, HudRenderer.CHASE_W, HudRenderer.CHASE_H, "Arrow cam"),
+                new Element(c.resourceSpot, HudRenderer.STOCK_W, HudRenderer.STOCK_H, "Resources")};
     }
 
     @Override
     protected void init() {
         addRenderableWidget(Button.builder(Component.literal("Reset positions"), b -> {
             BedWatchConfig c = BedWatchConfig.get();
-            BedWatchConfig d = new BedWatchConfig();
-            copy(d.radarSpot, c.radarSpot);
-            copy(d.meterSpot, c.meterSpot);
-            copy(d.bannerSpot, c.bannerSpot);
-            copy(d.cameraSpot, c.cameraSpot);
-            copy(d.listSpot, c.listSpot);
-            copy(d.pointerSpot, c.pointerSpot);
-            copy(d.arrowFeedSpot, c.arrowFeedSpot);
-            copy(d.arrowCamSpot, c.arrowCamSpot);
+            c.resetLayout();
         }).bounds(width / 2 - 105, height - 28, 100, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
                 .bounds(width / 2 + 5, height - 28, 100, 20).build());
-    }
-
-    private static void copy(BedWatchConfig.HudSpot from, BedWatchConfig.HudSpot to) {
-        to.x = from.x;
-        to.y = from.y;
-        to.scale = from.scale;
     }
 
     /** {left, top, width, height} on screen. */
@@ -81,6 +68,7 @@ public class HudEditScreen extends Screen {
         super.render(g, mouseX, mouseY, delta);
         BedWatchConfig c = BedWatchConfig.get();
         HudRenderer.radar(g, c, true, 1);
+        HudRenderer.resources(g, c, true);
         HudRenderer.meter(g, c, new Detector.Proximity(8, 20, 1, "BEHIND", true));
         HudRenderer.bannerPreview(g, c);
         HudRenderer.camera(g, c, true, 1);

@@ -50,6 +50,12 @@ Change keys in Options > Controls. Settings: Mods > BedWatch > config button.
 
 Without any dyed armor for 15 seconds, an automatically set bed is forgotten.
 
+## New in 1.3
+- Round flat map with player heads; the tilted view was removed.
+- Enemy view shows real surrounding blocks (map colors) with a dithered fade, painted only on change.
+- Bed is outlined instead of pointed at.
+- Resource, block and match time panel, plus a low block warning.
+
 ## Limits
 - The server only sends you nearby entities (often around 48 blocks). If you are far from your bed,
   the mod cannot see who is there.
