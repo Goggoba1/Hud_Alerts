@@ -37,7 +37,7 @@ public class BedWatchClient implements ClientModInitializer {
         snooze = key("snooze", GLFW.GLFW_KEY_N, category);
 
         ClientTickEvents.END_CLIENT_TICK.register(BedWatchClient::tick);
-        HudElementRegistry.addLast(id("hud"), (graphics, delta) -> HudRenderer.render(graphics));
+        HudElementRegistry.addLast(id("hud"), (graphics, delta) -> HudRenderer.render(graphics, delta.getGameTimeDeltaPartialTick(false)));
     }
 
     public static Identifier id(String path) {

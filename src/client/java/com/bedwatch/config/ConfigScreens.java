@@ -31,6 +31,9 @@ public final class ConfigScreens {
         toggle("Only players wearing dyed leather armor", c.onlyLeatherArmor, d.onlyLeatherArmor, v -> c.onlyLeatherArmor = v);
         slider("Holding fireball/TNT radius", c.holdingRadius, d.holdingRadius, 5, 48, v -> c.holdingRadius = v);
         slider("Snooze key length (seconds)", c.snoozeSeconds, d.snoozeSeconds, 5, 120, v -> c.snoozeSeconds = v);
+        toggle("Auto-set bed when you spawn in full dyed armor", c.autoBed, d.autoBed, v -> c.autoBed = v);
+        toggle("Highlight your bed", c.bedHighlight, d.bedHighlight, v -> c.bedHighlight = v);
+        slider("Highlight length (seconds)", c.bedHighlightSeconds, d.bedHighlightSeconds, 3, 30, v -> c.bedHighlightSeconds = v);
         toggle("Forget bed when the world changes", c.clearBedOnWorldChange, d.clearBedOnWorldChange, v -> c.clearBedOnWorldChange = v);
         slider("Bed warning radius (blocks)", c.bedRadius, d.bedRadius, 5, 60, v -> c.bedRadius = v);
         slider("Near-me radius", c.playerRadius, d.playerRadius, 3, 40, v -> c.playerRadius = v);
@@ -69,6 +72,7 @@ public final class ConfigScreens {
         page.addEntry(eb.startEnumSelector(text("View"), BedWatchConfig.RadarView.class, c.radarView)
                 .setDefaultValue(d.radarView).setSaveConsumer(v -> c.radarView = v).build());
         toggle("Half circle showing blocks under players", c.radarBlockArcs, d.radarBlockArcs, v -> c.radarBlockArcs = v);
+        slider("3D tilt % (100 = flat)", c.radarTilt, d.radarTilt, 50, 100, v -> c.radarTilt = v);
         toggle("Show teammates", c.radarShowTeammates, d.radarShowTeammates, v -> c.radarShowTeammates = v);
         color("Background", c.radarBackground, d.radarBackground, v -> c.radarBackground = v);
         color("Outer ring", c.radarRing, d.radarRing, v -> c.radarRing = v);
@@ -82,6 +86,15 @@ public final class ConfigScreens {
         toggle("360 view of closest enemy", c.camera, d.camera, v -> c.camera = v);
         slider("Camera range (blocks)", c.cameraRange, d.cameraRange, 5, 64, v -> c.cameraRange = v);
         slider("Seconds per full turn", c.cameraSecondsPerTurn, d.cameraSecondsPerTurn, 3, 30, v -> c.cameraSecondsPerTurn = v);
+        page.addEntry(eb.startEnumSelector(text("Enemy view rotation"), BedWatchConfig.CameraMode.class, c.cameraMode)
+                .setDefaultValue(d.cameraMode).setSaveConsumer(v -> c.cameraMode = v).build());
+        color("Dithered floor", c.ditherColor, d.ditherColor, v -> c.ditherColor = v);
+        toggle("Pointer to closest enemy", c.pointer, d.pointer, v -> c.pointer = v);
+        color("Pointer color", c.pointerColor, d.pointerColor, v -> c.pointerColor = v);
+        toggle("Arrow notifications", c.arrowFeed, d.arrowFeed, v -> c.arrowFeed = v);
+        toggle("Markers pointing at arrows", c.arrowMarkers, d.arrowMarkers, v -> c.arrowMarkers = v);
+        toggle("Arrow chase camera", c.arrowCam, d.arrowCam, v -> c.arrowCam = v);
+        toggle("Chase camera for my own shots", c.arrowCamMyShots, d.arrowCamMyShots, v -> c.arrowCamMyShots = v);
         toggle("Enemy list", c.enemyList, d.enemyList, v -> c.enemyList = v);
         slider("Enemies listed", c.enemyListSize, d.enemyListSize, 1, 6, v -> c.enemyListSize = v);
 

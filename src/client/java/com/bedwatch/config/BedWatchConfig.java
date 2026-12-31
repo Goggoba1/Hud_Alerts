@@ -18,6 +18,7 @@ public class BedWatchConfig {
     public enum BeepTarget { BED, ME, WHICHEVER_IS_CLOSER }
     public enum RadarMode { FOLLOW_MY_VIEW, NORTH_UP }
     public enum RadarView { TILTED_3D, FLAT_2D }
+    public enum CameraMode { AS_I_SEE_THEM, SPIN }
 
     // General
     public boolean enabled = true;
@@ -68,6 +69,23 @@ public class BedWatchConfig {
     public RadarView radarView = RadarView.TILTED_3D;
     public boolean radarBlockArcs = true;
 
+    public int radarTilt = 80;
+
+    // Bed finding
+    public boolean autoBed = true;
+    public boolean bedHighlight = true;
+    public int bedHighlightSeconds = 8;
+
+    // Pointer to the closest enemy, arrow tracking and arrow camera
+    public boolean pointer = true;
+    public int pointerColor = 0xFFFF4545;
+    public boolean arrowFeed = true;
+    public boolean arrowMarkers = true;
+    public boolean arrowCam = true;
+    public boolean arrowCamMyShots = true;
+    public CameraMode cameraMode = CameraMode.AS_I_SEE_THEM;
+    public int ditherColor = 0xFFB8C4D8;
+
     // 360 camera on the closest enemy
     public boolean camera = true;
     public int cameraRange = 40;
@@ -93,6 +111,10 @@ public class BedWatchConfig {
 
     public HudSpot cameraSpot = new HudSpot(0.01f, 0.30f, 100);
     public HudSpot listSpot = new HudSpot(0.01f, 0.02f, 100);
+
+    public HudSpot pointerSpot = new HudSpot(0.5f, 0.32f, 100);
+    public HudSpot arrowFeedSpot = new HudSpot(0.99f, 0.62f, 100);
+    public HudSpot arrowCamSpot = new HudSpot(0.99f, 0.98f, 100);
 
     public Map<AlertType, AlertSettings> alerts = new EnumMap<>(AlertType.class);
 

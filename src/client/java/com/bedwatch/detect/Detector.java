@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -26,10 +27,14 @@ public final class Detector {
 
     public enum Motion { STILL, MOVING, BRIDGING }
     /** under: blocks below the player at left, back-left, back, back-right, right of their heading. */
-    public record Blip(Vec3 pos, boolean teammate, boolean[] under, Motion motion) {}
+    public record Blip(Player player, Vec3 pos, boolean teammate, boolean[] under, Motion motion) {}
     public record Threat(String name, int distance, String direction, int color, String holding, Motion motion) {}
     /** Closest enemy, for the 360 view. ring: blocks under them at 16 world angles. */
-    public record Focus(Player player, int distance, boolean[] ring, Motion motion) {}
+    public record Focus(Player player, int distance, boolean[][] floor, Motion motion) {}
+    /** An arrow in flight. victim is null if it is not predicted to hit a player. */
+    public record Shot(Entity arrow, Vec3 velocity, Player victim, String heading, String direction,
+                       int distance, int danger, long seen) {}
+    public static final int FLOOR = 9; // blocks along each side of the floor under the 360 view
     public record Banner(AlertType type, String text, long start, long until) {}
     /** Nearest enemy for the proximity meter. trend: 1 closing in, -1 leaving, 0 holding. */
     public record Proximity(double distance, int range, int trend, String direction, boolean toBed) {}
@@ -42,6 +47,13 @@ public final class Detector {
     private static final List<Threat> threats = new ArrayList<>();
     private static Map<Integer, Vec3> playerPositions = new HashMap<>();
     private static Focus focus;
+    private static final List<Shot> shots = new ArrayList<>();
+    private static Shot chase;
+    private static long chaseSeen;
+    private static long highlightUntil;
+    private static Integer spawnColor;
+    private static boolean manualBed;
+    private static int noArmorTicks, bedSearchTicks;
     private static ClientLevel lastLevel;
     private static long now;
     private static long nextBeep;
@@ -58,10 +70,21 @@ public final class Detector {
     public static BlockPos bed() { return bed; }
     public static List<Threat> threats() { return threats; }
     public static Focus focus() { return focus; }
+    public static List<Shot> shots() { return shots; }
+    /** The shot the chase camera follows. Held for 1.5s after it lands so you can see it. */
+    public static Shot chase() { return chase != null && now - chaseSeen <= 30 ? chase : null; }
+    public static boolean highlighting() { return bed != null && highlightUntil > now; }
+
+    /** Yaw of what you are looking through, so F5 and free look mods are handled. */
+    public static float viewYaw() {
+        return Minecraft.getInstance().gameRenderer.getMainCamera().yRot();
+    }
 
     public static void clearBed() {
         bed = null;
         openFaces = null;
+        manualBed = false;
+        highlightUntil = 0;
     }
 
     /** Snaps to the nearest bed block, so it also works when you aim at the blocks covering it. */
@@ -73,6 +96,8 @@ public final class Detector {
         }
         bed = best != null ? best : target.immutable();
         openFaces = null;
+        manualBed = true;
+        highlight();
         return best != null;
     }
 
@@ -105,6 +130,8 @@ public final class Detector {
         threats.clear();
         playerPositions.clear();
         focus = null;
+        shots.clear();
+        chase = null;
     }
 
     public static void tick(Minecraft mc) {
@@ -113,15 +140,22 @@ public final class Detector {
         if (mc.level != lastLevel) {
             if (cfg.clearBedOnWorldChange) bed = null;
             openFaces = null;
+            spawnColor = null;
+            manualBed = false;
+            highlightUntil = 0;
             lastLevel = mc.level;
             reset();
         }
         blips.clear();
         threats.clear();
         focus = null;
+        shots.clear();
         proximity = null;
         Player me = mc.player;
         if (!cfg.enabled || me == null || mc.level == null || me.isSpectator() || !me.isAlive()) return;
+
+        autoBed(mc, me, cfg);
+        if (highlighting()) sparkle(mc);
 
         Vec3 bedPos = bed == null ? null : Vec3.atCenterOf(bed);
         Player nearest = null;
@@ -158,7 +192,7 @@ public final class Detector {
                     ? Motion.BRIDGING : moving ? Motion.MOVING : Motion.STILL;
 
             boolean mate = TeamCheck.isTeammate(me, p);
-            blips.add(new Blip(p.position(), mate, under, motion));
+            blips.add(new Blip(p, p.position(), mate, under, motion));
             if (mate) continue;
 
             if (p.distanceTo(me) <= closestDistance) {
@@ -207,9 +241,16 @@ public final class Detector {
         playerPositions = positions;
         threats.sort(Comparator.comparingInt(Threat::distance));
         if (closest != null) {
-            boolean[] ring = new boolean[16];
-            for (int i = 0; i < 16; i++) ring[i] = blockBelow(mc.level, closest, i * 22.5f);
-            focus = new Focus(closest, (int) closestDistance, ring, closestMotion);
+            boolean[][] floor = new boolean[FLOOR][FLOOR];
+            for (int x = 0; x < FLOOR; x++) {
+                for (int z = 0; z < FLOOR; z++) {
+                    BlockPos at = BlockPos.containing(closest.getX() + x - FLOOR / 2, closest.getY() - 0.5,
+                            closest.getZ() + z - FLOOR / 2);
+                    floor[x][z] = !mc.level.getBlockState(at).canBeReplaced()
+                            || !mc.level.getBlockState(at.below()).canBeReplaced();
+                }
+            }
+            focus = new Focus(closest, (int) closestDistance, floor, closestMotion);
         }
         updateProximity(me, nearest, nearestDistance, nearestToBed, cfg);
         checkProjectiles(mc, me, bedPos, cfg);
@@ -285,7 +326,11 @@ public final class Detector {
             boolean pearl = e.getType() == EntityType.ENDER_PEARL;
             boolean fireball = e.getType() == EntityType.FIREBALL;
             boolean arrow = e.getType() == EntityType.ARROW || e.getType() == EntityType.SPECTRAL_ARROW;
-            if (!fireball && !arrow && !pearl) continue;
+            if (arrow) {
+                trackArrow(mc, me, e, bedPos, cfg, current);
+                continue;
+            }
+            if (!fireball && !pearl) continue;
 
             Vec3 pos = e.position();
             current.put(e.getId(), pos);
@@ -306,11 +351,127 @@ public final class Detector {
             boolean atBed = bedPos != null && willHit(pos, velocity, bedPos, fireball);
             if (!atMe && !atBed) continue;
 
-            AlertType type = fireball ? AlertType.FIREBALL : pearl ? AlertType.PEARL : AlertType.ARROW;
-            String what = fireball ? "FIREBALL" : pearl ? "ENDER PEARL" : "ARROW";
+            AlertType type = fireball ? AlertType.FIREBALL : AlertType.PEARL;
+            String what = fireball ? "FIREBALL" : "ENDER PEARL";
             raise(type, "e" + e.getId(), what + (atMe ? " at YOU " + direction(me, pos) : " at your BED"));
         }
         projectilePositions = current;
+        shots.sort(Comparator.comparingInt((Shot x) -> -x.danger()).thenComparingInt(Shot::distance));
+        for (Shot shot : shots) {
+            boolean mine = shot.danger() == 1;
+            if (shot.victim() == null || (mine && !cfg.arrowCamMyShots)) continue;
+            chase = shot;
+            chaseSeen = now;
+            break;
+        }
+    }
+
+    /** danger: 3 = you, 2 = teammate or bed, 1 = your own shot, 0 = anything else. */
+    private static void trackArrow(Minecraft mc, Player me, Entity e, Vec3 bedPos, BedWatchConfig cfg,
+                                   Map<Integer, Vec3> current) {
+        Vec3 pos = e.position();
+        current.put(e.getId(), pos);
+        Vec3 before = projectilePositions.get(e.getId());
+        Vec3 velocity = before == null ? e.getDeltaMovement() : pos.subtract(before);
+        if (velocity.lengthSqr() < 0.25) return; // stuck or falling slowly
+        if (pos.distanceTo(me.position()) > cfg.projectileRadius) return;
+        if (cfg.requireLineOfSight && !me.hasLineOfSight(e)) return;
+        Entity owner = e instanceof Projectile proj ? proj.getOwner() : null;
+
+        // Fly the arrow forward with gravity and drag until it meets a player, the bed or a block
+        Player victim = null;
+        boolean hitsBed = false;
+        Vec3 point = pos, v = velocity;
+        for (int i = 0; i < 60 && victim == null && !hitsBed; i++) {
+            Vec3 next = point.add(v);
+            for (Player p : mc.level.players()) {
+                if (p == owner || !p.isAlive() || p.isSpectator()) continue;
+                if (cfg.ignoreInvisible && p != me && p.isInvisible()) continue;
+                Vec3 body = p.position().add(0, 0.9, 0);
+                if (body.subtract(pos).dot(velocity) > 0 && segmentDistance(point, next, body) < 1.3) {
+                    victim = p;
+                    break;
+                }
+            }
+            hitsBed = victim == null && bedPos != null && segmentDistance(point, next, bedPos) < 1.5;
+            if (!mc.level.getBlockState(BlockPos.containing(next)).canBeReplaced()) break;
+            point = next;
+            v = v.scale(0.99).add(0, -0.05, 0);
+        }
+
+        boolean mine = owner == me;
+        boolean friendlyShot = owner instanceof Player op && !mine && TeamCheck.isTeammate(me, op);
+        boolean atMe = victim == me;
+        boolean atFriend = victim != null && victim != me && TeamCheck.isTeammate(me, victim);
+        boolean enemyShot = !mine && !friendlyShot;
+        int danger = mine ? 1 : !enemyShot ? 0 : atMe ? 3 : atFriend || hitsBed ? 2 : 0;
+        String heading = atMe ? "YOU" : victim != null ? victim.getScoreboardName() : hitsBed ? "your BED" : "no one";
+        shots.add(new Shot(e, velocity, victim, heading, direction(me, pos), (int) pos.distanceTo(me.position()),
+                danger, now));
+        if (danger >= 2) {
+            raise(AlertType.ARROW, "e" + e.getId(),
+                    "ARROW " + direction(me, pos) + " heading to " + heading);
+        }
+    }
+
+    private static double segmentDistance(Vec3 a, Vec3 b, Vec3 point) {
+        Vec3 ab = b.subtract(a);
+        double t = Mth.clamp(point.subtract(a).dot(ab) / Math.max(1e-6, ab.lengthSqr()), 0, 1);
+        return a.add(ab.scale(t)).distanceTo(point);
+    }
+
+    /** Picks the closest bed when you appear in a full set of dyed armor. */
+    private static void autoBed(Minecraft mc, Player me, BedWatchConfig cfg) {
+        Integer color = TeamCheck.fullDyedColor(me);
+        if (!TeamCheck.wearsDyedLeather(me)) {
+            // No armor for 5 seconds means lobby or a new game, so look again next time
+            if (++noArmorTicks == 100) {
+                spawnColor = null;
+                manualBed = false;
+                if (cfg.autoBed) {
+                    bed = null;
+                    openFaces = null;
+                }
+            }
+            return;
+        }
+        noArmorTicks = 0;
+        if (!cfg.autoBed || color == null || manualBed) return;
+        if (!color.equals(spawnColor)) {
+            spawnColor = color;
+            bed = null;
+            openFaces = null;
+            bedSearchTicks = 200; // chunks may still be loading
+        }
+        if (bed != null || bedSearchTicks <= 0 || --bedSearchTicks % 20 != 0) return;
+
+        BlockPos from = me.blockPosition();
+        BlockPos best = null;
+        for (BlockPos p : BlockPos.betweenClosed(from.offset(-32, -12, -32), from.offset(32, 12, 32))) {
+            if (mc.level.getBlockState(p).getBlock() instanceof BedBlock
+                    && (best == null || p.distSqr(from) < best.distSqr(from))) best = p.immutable();
+        }
+        if (best != null) {
+            bed = best;
+            openFaces = null;
+            highlight();
+        }
+    }
+
+    private static void highlight() {
+        BedWatchConfig cfg = BedWatchConfig.get();
+        if (cfg.bedHighlight) highlightUntil = now + cfg.bedHighlightSeconds * 20L;
+    }
+
+    /** A column and ring of particles on your bed, visible only to you. */
+    private static void sparkle(Minecraft mc) {
+        if (now % 4 != 0) return;
+        double x = bed.getX() + 0.5, y = bed.getY() + 0.7, z = bed.getZ() + 0.5;
+        for (int i = 0; i < 6; i++) mc.level.addParticle(ParticleTypes.END_ROD, x, y + i * 0.6, z, 0, 0.02, 0);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4 + now * 0.05;
+            mc.level.addParticle(ParticleTypes.HAPPY_VILLAGER, x + Math.cos(a) * 1.5, y, z + Math.sin(a) * 1.5, 0, 0, 0);
+        }
     }
 
     /** Closest point of the flight path to the target. Arrows get extra height slack because they drop. */
@@ -383,7 +544,7 @@ public final class Detector {
 
     private static String direction(Player me, Vec3 target) {
         double yaw = Math.toDegrees(Math.atan2(-(target.x - me.getX()), target.z - me.getZ()));
-        float relative = Mth.wrapDegrees((float) yaw - me.getYRot());
+        float relative = Mth.wrapDegrees((float) yaw - viewYaw());
         String[] names = {"AHEAD", "FRONT-RIGHT", "RIGHT", "BACK-RIGHT", "BEHIND", "BACK-LEFT", "LEFT", "FRONT-LEFT"};
         return names[Math.floorMod(Math.round(relative / 45f), 8)];
     }

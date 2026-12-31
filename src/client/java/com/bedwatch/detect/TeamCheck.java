@@ -34,6 +34,15 @@ public final class TeamCheck {
         return armorColor(p) != null;
     }
 
+    /** The dye color if all four armor pieces are dyed (a fresh BedWars spawn), otherwise null. */
+    public static Integer fullDyedColor(Player p) {
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            if (p.getItemBySlot(slot).get(DataComponents.DYED_COLOR) == null) return null;
+        }
+        return armorColor(p);
+    }
+
     /** Armor color as ARGB, for the enemy list. White if there is none. */
     public static int color(Player p) {
         Integer rgb = armorColor(p);

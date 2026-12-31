@@ -41,6 +41,13 @@ Change keys in Options > Controls. Settings: Mods > BedWatch > config button.
 - **Bed:** warns when a covered side opens up, or the bed is gone.
 - **More warnings:** lit TNT, ender pearls, enemies holding a fireball or TNT.
 
+## New in 1.2
+- Pointer arrow to the closest enemy, based on the camera, so F5 and free look work.
+- Arrow notifications, screen markers and a chase camera. Predictions are estimates.
+- Bed is set automatically when you spawn in full dyed armor, and highlighted with particles.
+- The enemy view shows their pose and facing as seen from your position, on a dithered floor.
+- The chase camera draws the predicted victim's model; other players are simple figures.
+
 ## Limits
 - The server only sends you nearby entities (often around 48 blocks). If you are far from your bed,
   the mod cannot see who is there.

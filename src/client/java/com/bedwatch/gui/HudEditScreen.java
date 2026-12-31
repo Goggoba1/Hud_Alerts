@@ -30,7 +30,10 @@ public class HudEditScreen extends Screen {
                 new Element(c.meterSpot, HudRenderer.METER_W, HudRenderer.METER_H, "Proximity"),
                 new Element(c.bannerSpot, HudRenderer.BANNER_W, HudRenderer.BANNER_H, "Warnings"),
                 new Element(c.cameraSpot, HudRenderer.CAM_W, HudRenderer.CAM_H, "360 view"),
-                new Element(c.listSpot, HudRenderer.LIST_W, HudRenderer.LIST_H, "Enemy list")};
+                new Element(c.listSpot, HudRenderer.LIST_W, HudRenderer.LIST_H, "Enemy list"),
+                new Element(c.pointerSpot, HudRenderer.POINTER_W, HudRenderer.POINTER_H, "Pointer"),
+                new Element(c.arrowFeedSpot, HudRenderer.FEED_W, HudRenderer.FEED_H, "Arrows"),
+                new Element(c.arrowCamSpot, HudRenderer.CHASE_W, HudRenderer.CHASE_H, "Arrow cam")};
     }
 
     @Override
@@ -43,6 +46,9 @@ public class HudEditScreen extends Screen {
             copy(d.bannerSpot, c.bannerSpot);
             copy(d.cameraSpot, c.cameraSpot);
             copy(d.listSpot, c.listSpot);
+            copy(d.pointerSpot, c.pointerSpot);
+            copy(d.arrowFeedSpot, c.arrowFeedSpot);
+            copy(d.arrowCamSpot, c.arrowCamSpot);
         }).bounds(width / 2 - 105, height - 28, 100, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
                 .bounds(width / 2 + 5, height - 28, 100, 20).build());
@@ -74,11 +80,14 @@ public class HudEditScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.render(g, mouseX, mouseY, delta);
         BedWatchConfig c = BedWatchConfig.get();
-        HudRenderer.radar(g, c, true);
+        HudRenderer.radar(g, c, true, 1);
         HudRenderer.meter(g, c, new Detector.Proximity(8, 20, 1, "BEHIND", true));
         HudRenderer.bannerPreview(g, c);
-        HudRenderer.camera(g, c, true);
+        HudRenderer.camera(g, c, true, 1);
         HudRenderer.enemyList(g, c, true);
+        HudRenderer.pointer(g, c, true, 1);
+        HudRenderer.arrowFeed(g, c, true);
+        HudRenderer.chaseCam(g, c, true, 1);
         for (Element e : elements()) {
             int[] b = box(e);
             g.fill(b[0], b[1], b[0] + b[2], b[1] + 1, 0x80FFFFFF);
