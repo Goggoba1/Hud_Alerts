@@ -28,7 +28,9 @@ public class HudEditScreen extends Screen {
         return new Element[]{
                 new Element(c.radarSpot, HudRenderer.RADAR_W, HudRenderer.RADAR_H, "Radar"),
                 new Element(c.meterSpot, HudRenderer.METER_W, HudRenderer.METER_H, "Proximity"),
-                new Element(c.bannerSpot, HudRenderer.BANNER_W, HudRenderer.BANNER_H, "Warnings")};
+                new Element(c.bannerSpot, HudRenderer.BANNER_W, HudRenderer.BANNER_H, "Warnings"),
+                new Element(c.cameraSpot, HudRenderer.CAM_W, HudRenderer.CAM_H, "360 view"),
+                new Element(c.listSpot, HudRenderer.LIST_W, HudRenderer.LIST_H, "Enemy list")};
     }
 
     @Override
@@ -39,6 +41,8 @@ public class HudEditScreen extends Screen {
             copy(d.radarSpot, c.radarSpot);
             copy(d.meterSpot, c.meterSpot);
             copy(d.bannerSpot, c.bannerSpot);
+            copy(d.cameraSpot, c.cameraSpot);
+            copy(d.listSpot, c.listSpot);
         }).bounds(width / 2 - 105, height - 28, 100, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
                 .bounds(width / 2 + 5, height - 28, 100, 20).build());
@@ -73,6 +77,8 @@ public class HudEditScreen extends Screen {
         HudRenderer.radar(g, c, true);
         HudRenderer.meter(g, c, new Detector.Proximity(8, 20, 1, "BEHIND", true));
         HudRenderer.bannerPreview(g, c);
+        HudRenderer.camera(g, c, true);
+        HudRenderer.enemyList(g, c, true);
         for (Element e : elements()) {
             int[] b = box(e);
             g.fill(b[0], b[1], b[0] + b[2], b[1] + 1, 0x80FFFFFF);

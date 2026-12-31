@@ -28,6 +28,9 @@ public final class ConfigScreens {
 
         page = builder.getOrCreateCategory(Component.literal("Detection"));
         toggle("Mod enabled", c.enabled, d.enabled, v -> c.enabled = v);
+        toggle("Only players wearing dyed leather armor", c.onlyLeatherArmor, d.onlyLeatherArmor, v -> c.onlyLeatherArmor = v);
+        slider("Holding fireball/TNT radius", c.holdingRadius, d.holdingRadius, 5, 48, v -> c.holdingRadius = v);
+        slider("Snooze key length (seconds)", c.snoozeSeconds, d.snoozeSeconds, 5, 120, v -> c.snoozeSeconds = v);
         toggle("Forget bed when the world changes", c.clearBedOnWorldChange, d.clearBedOnWorldChange, v -> c.clearBedOnWorldChange = v);
         slider("Bed warning radius (blocks)", c.bedRadius, d.bedRadius, 5, 60, v -> c.bedRadius = v);
         slider("Near-me radius", c.playerRadius, d.playerRadius, 3, 40, v -> c.playerRadius = v);
@@ -63,6 +66,9 @@ public final class ConfigScreens {
         page.addEntry(eb.startEnumSelector(text("Rotation"), BedWatchConfig.RadarMode.class, c.radarMode)
                 .setDefaultValue(d.radarMode).setSaveConsumer(v -> c.radarMode = v).build());
         slider("Radar range (blocks)", c.radarRange, d.radarRange, 10, 64, v -> c.radarRange = v);
+        page.addEntry(eb.startEnumSelector(text("View"), BedWatchConfig.RadarView.class, c.radarView)
+                .setDefaultValue(d.radarView).setSaveConsumer(v -> c.radarView = v).build());
+        toggle("Half circle showing blocks under players", c.radarBlockArcs, d.radarBlockArcs, v -> c.radarBlockArcs = v);
         toggle("Show teammates", c.radarShowTeammates, d.radarShowTeammates, v -> c.radarShowTeammates = v);
         color("Background", c.radarBackground, d.radarBackground, v -> c.radarBackground = v);
         color("Outer ring", c.radarRing, d.radarRing, v -> c.radarRing = v);
@@ -71,6 +77,13 @@ public final class ConfigScreens {
         color("Me", c.meColor, d.meColor, v -> c.meColor = v);
         color("Teammates", c.teamColor, d.teamColor, v -> c.teamColor = v);
         color("Enemies", c.enemyColor, d.enemyColor, v -> c.enemyColor = v);
+
+        page = builder.getOrCreateCategory(Component.literal("Camera and list"));
+        toggle("360 view of closest enemy", c.camera, d.camera, v -> c.camera = v);
+        slider("Camera range (blocks)", c.cameraRange, d.cameraRange, 5, 64, v -> c.cameraRange = v);
+        slider("Seconds per full turn", c.cameraSecondsPerTurn, d.cameraSecondsPerTurn, 3, 30, v -> c.cameraSecondsPerTurn = v);
+        toggle("Enemy list", c.enemyList, d.enemyList, v -> c.enemyList = v);
+        slider("Enemies listed", c.enemyListSize, d.enemyListSize, 1, 6, v -> c.enemyListSize = v);
 
         page = builder.getOrCreateCategory(Component.literal("Effects"));
         toggle("Screen edge flash", c.edgeFlash, d.edgeFlash, v -> c.edgeFlash = v);

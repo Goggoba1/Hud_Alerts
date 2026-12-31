@@ -17,6 +17,7 @@ import java.util.Map;
 public class BedWatchConfig {
     public enum BeepTarget { BED, ME, WHICHEVER_IS_CLOSER }
     public enum RadarMode { FOLLOW_MY_VIEW, NORTH_UP }
+    public enum RadarView { TILTED_3D, FLAT_2D }
 
     // General
     public boolean enabled = true;
@@ -33,6 +34,9 @@ public class BedWatchConfig {
     public boolean ignoreInvisible = true;
     public boolean ignoreNpcs = true;
     public boolean bowOnlyWhenAimed = false;
+
+    public boolean onlyLeatherArmor = true;
+    public int holdingRadius = 24;
 
     // Teams
     public boolean useArmorColor = true;
@@ -61,6 +65,19 @@ public class BedWatchConfig {
     public int teamColor = 0xFF4080FF;
     public int enemyColor = 0xFFFF3030;
 
+    public RadarView radarView = RadarView.TILTED_3D;
+    public boolean radarBlockArcs = true;
+
+    // 360 camera on the closest enemy
+    public boolean camera = true;
+    public int cameraRange = 40;
+    public int cameraSecondsPerTurn = 8;
+
+    // Enemy list
+    public boolean enemyList = true;
+    public int enemyListSize = 3;
+    public int snoozeSeconds = 30;
+
     // Effects
     public boolean edgeFlash = true;
     public int flashStrength = 45;
@@ -73,6 +90,9 @@ public class BedWatchConfig {
     public HudSpot radarSpot = new HudSpot(0.99f, 0.02f, 100);
     public HudSpot meterSpot = new HudSpot(0.5f, 0.72f, 100);
     public HudSpot bannerSpot = new HudSpot(0.5f, 0.18f, 100);
+
+    public HudSpot cameraSpot = new HudSpot(0.01f, 0.30f, 100);
+    public HudSpot listSpot = new HudSpot(0.01f, 0.02f, 100);
 
     public Map<AlertType, AlertSettings> alerts = new EnumMap<>(AlertType.class);
 

@@ -27,9 +27,19 @@ Use Fabric Loader 0.20.1.
 | B | Set bed: look at your bed block and press |
 | K | Turn the mod on/off |
 | J | Mark/unmark the player you look at as a teammate |
+| N | Mute warnings for a while |
 | (unbound) | Open menu, clear bed |
 
 Change keys in Options > Controls. Settings: Mods > BedWatch > config button.
+
+## HUD and filters
+- **Dyed leather filter** (on by default): ignores anyone not wearing dyed leather armor.
+- **Radar:** 3D tilted or 2D. Centered on the bed, or on you if no bed is set.
+  The half circle under a player shows blocks at their sides and behind. "B" means bridging (estimated).
+- **360 view:** the closest enemy's model turning, with blocks around their feet. It is not a world camera.
+- **Enemy list:** closest enemies, distance, direction and held item.
+- **Bed:** warns when a covered side opens up, or the bed is gone.
+- **More warnings:** lit TNT, ender pearls, enemies holding a fireball or TNT.
 
 ## Limits
 - The server only sends you nearby entities (often around 48 blocks). If you are far from your bed,

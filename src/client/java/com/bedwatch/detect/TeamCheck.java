@@ -30,6 +30,16 @@ public final class TeamCheck {
         return false;
     }
 
+    public static boolean wearsDyedLeather(Player p) {
+        return armorColor(p) != null;
+    }
+
+    /** Armor color as ARGB, for the enemy list. White if there is none. */
+    public static int color(Player p) {
+        Integer rgb = armorColor(p);
+        return rgb == null ? 0xFFFFFFFF : 0xFF000000 | rgb;
+    }
+
     private static Integer armorColor(Player p) {
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.LEGS,
                 EquipmentSlot.FEET, EquipmentSlot.HEAD}) {

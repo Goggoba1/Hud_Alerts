@@ -4,5 +4,6 @@
   "key.bedwatch.clear_bed": "Clear bed",
   "key.bedwatch.toggle": "Turn BedWatch on/off",
   "key.bedwatch.menu": "Open BedWatch menu",
-  "key.bedwatch.teammate": "Mark/unmark looked-at player as teammate"
+  "key.bedwatch.teammate": "Mark/unmark looked-at player as teammate",
+  "key.bedwatch.snooze": "Mute warnings for a while"
 }

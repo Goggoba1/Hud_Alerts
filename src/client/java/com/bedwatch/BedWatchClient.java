@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
 public class BedWatchClient implements ClientModInitializer {
     public static final String MOD_ID = "bedwatch";
 
-    private static KeyMapping setBed, clearBed, toggle, menu, teammate;
+    private static KeyMapping setBed, clearBed, toggle, menu, teammate, snooze;
 
     @Override
     public void onInitializeClient() {
@@ -33,6 +33,8 @@ public class BedWatchClient implements ClientModInitializer {
         teammate = key("teammate", GLFW.GLFW_KEY_J, category);
         menu = key("menu", GLFW.GLFW_KEY_UNKNOWN, category);
         clearBed = key("clear_bed", GLFW.GLFW_KEY_UNKNOWN, category);
+
+        snooze = key("snooze", GLFW.GLFW_KEY_N, category);
 
         ClientTickEvents.END_CLIENT_TICK.register(BedWatchClient::tick);
         HudElementRegistry.addLast(id("hud"), (graphics, delta) -> HudRenderer.render(graphics));
@@ -60,14 +62,14 @@ public class BedWatchClient implements ClientModInitializer {
         }
         while (setBed.consumeClick()) {
             if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-                Detector.setBed(hit.getBlockPos());
-                say(mc, "Bed set at " + hit.getBlockPos().toShortString());
+                boolean found = Detector.setBed(mc.level, hit.getBlockPos());
+                say(mc, found ? "Bed set" : "Spot set, but no bed block found there");
             } else {
                 say(mc, "Look at your bed block (close enough to click it), then press the key");
             }
         }
         while (clearBed.consumeClick()) {
-            Detector.setBed(null);
+            Detector.clearBed();
             say(mc, "Bed cleared");
         }
         while (teammate.consumeClick()) {
@@ -80,6 +82,11 @@ public class BedWatchClient implements ClientModInitializer {
             } else {
                 say(mc, "Look at a player within reach first");
             }
+        }
+
+        while (snooze.consumeClick()) {
+            boolean on = Detector.toggleSnooze(cfg.snoozeSeconds);
+            say(mc, on ? "Warnings muted for " + cfg.snoozeSeconds + "s" : "Warnings back on");
         }
 
         Detector.tick(mc);
