@@ -48,6 +48,8 @@ Change keys in Options > Controls. Settings: Mods > BedWatch > config button.
 - The enemy view shows their pose and facing as seen from your position, on a dithered floor.
 - The chase camera draws the predicted victim's model; other players are simple figures.
 
+Without any dyed armor for 15 seconds, an automatically set bed is forgotten.
+
 ## Limits
 - The server only sends you nearby entities (often around 48 blocks). If you are far from your bed,
   the mod cannot see who is there.

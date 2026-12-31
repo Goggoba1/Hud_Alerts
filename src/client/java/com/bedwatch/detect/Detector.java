@@ -425,10 +425,10 @@ public final class Detector {
         Integer color = TeamCheck.fullDyedColor(me);
         if (!TeamCheck.wearsDyedLeather(me)) {
             // No armor for 5 seconds means lobby or a new game, so look again next time
-            if (++noArmorTicks == 100) {
+            // 15s, so a respawn countdown does not throw the bed away
+            if (++noArmorTicks == 300) {
                 spawnColor = null;
-                manualBed = false;
-                if (cfg.autoBed) {
+                if (cfg.autoBed && !manualBed) {
                     bed = null;
                     openFaces = null;
                 }
