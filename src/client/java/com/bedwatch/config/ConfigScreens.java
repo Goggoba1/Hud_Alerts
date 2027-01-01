@@ -47,6 +47,9 @@ public final class ConfigScreens {
         toggle("Bow warning only when aimed at me/bed", c.bowOnlyWhenAimed, d.bowOnlyWhenAimed, v -> c.bowOnlyWhenAimed = v);
 
         page = builder.getOrCreateCategory(Component.literal("Team"));
+        toggle("Match the flag color next to names", c.useFlagColor, d.useFlagColor, v -> c.useFlagColor = v);
+        toggle("Lobby mode (holding a bed and white wool)", c.lobbyMode, d.lobbyMode, v -> c.lobbyMode = v);
+        toggle("Team panel while holding Tab", c.tabPanel, d.tabPanel, v -> c.tabPanel = v);
         toggle("Match dyed armor color", c.useArmorColor, d.useArmorColor, v -> c.useArmorColor = v);
         toggle("Use scoreboard team", c.useScoreboardTeam, d.useScoreboardTeam, v -> c.useScoreboardTeam = v);
         toggle("Match name color", c.useNameColor, d.useNameColor, v -> c.useNameColor = v);
@@ -94,6 +97,14 @@ public final class ConfigScreens {
         toggle("Resource and block counter", c.resourcePanel, d.resourcePanel, v -> c.resourcePanel = v);
         toggle("Low block warning", c.lowBlockWarning, d.lowBlockWarning, v -> c.lowBlockWarning = v);
         slider("Warn below this many blocks", c.lowBlockCount, d.lowBlockCount, 4, 64, v -> c.lowBlockCount = v);
+        toggle("Bed defense checker", c.bedChecker, d.bedChecker, v -> c.bedChecker = v);
+        toggle("Outline visible enemies near your bed", c.nearBedOutline, d.nearBedOutline, v -> c.nearBedOutline = v);
+        color("Near-bed outline color", c.nearBedColor, d.nearBedColor, v -> c.nearBedColor = v);
+        slider("Low block warning delay (seconds)", c.lowBlockDelaySeconds, d.lowBlockDelaySeconds, 0, 15, v -> c.lowBlockDelaySeconds = v);
+        toggle("Shop reminder", c.shopReminder, d.shopReminder, v -> c.shopReminder = v);
+        page.addEntry(eb.startEnumSelector(text("Remind me about"), BedWatchConfig.ShopItem.class, c.shopItem)
+                .setDefaultValue(d.shopItem).setSaveConsumer(v -> c.shopItem = v).build());
+        slider("Amount", c.shopAmount, d.shopAmount, 1, 128, v -> c.shopAmount = v);
         toggle("Enemy list", c.enemyList, d.enemyList, v -> c.enemyList = v);
         slider("Enemies listed", c.enemyListSize, d.enemyListSize, 1, 6, v -> c.enemyListSize = v);
 

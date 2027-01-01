@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -37,6 +38,7 @@ public final class HudRenderer {
     public static final int FEED_W = 150, FEED_H = 48;
     public static final int CHASE_W = 130, CHASE_H = 84;
     public static final int STOCK_W = 176, STOCK_H = 18;
+    public static final int DEFENSE_W = 58, DEFENSE_H = 66;
 
     private static final int PANEL = 0xC0101420, EDGE = 0xFF3A4766, TEXT = 0xFFE8ECF5, DIM = 0xFF8D97AD;
 
@@ -45,6 +47,13 @@ public final class HudRenderer {
         BedWatchConfig cfg = BedWatchConfig.get();
         if (!cfg.enabled || mc.player == null || mc.level == null || mc.options.hideGui
                 || (mc.screen != null && !(mc.screen instanceof ChatScreen))) return; // never cover a menu
+
+        // Holding Tab swaps the HUD for the team panel; in the lobby it is the only thing shown
+        if (cfg.tabPanel && mc.options.keyPlayerList.isDown()) {
+            TeamPanel.draw(g);
+            return;
+        }
+        if (Detector.inLobby()) return;
 
         List<Detector.Banner> banners = Detector.banners();
         if (cfg.edgeFlash) flash(g, cfg, banners);
@@ -59,6 +68,7 @@ public final class HudRenderer {
         if (cfg.arrowFeed && !Detector.shots().isEmpty()) arrowFeed(g, cfg, false);
         if (cfg.proximityHud && Detector.proximity() != null) meter(g, cfg, Detector.proximity());
         if (cfg.resourcePanel && Detector.stock() != null) resources(g, cfg, false);
+        if (cfg.bedChecker && Detector.defense() != null) defense(g, cfg, false);
         if (!banners.isEmpty()) banners(g, cfg, banners);
     }
 
@@ -214,6 +224,34 @@ public final class HudRenderer {
         }
     }
 
+    /** Your bed from above, turned to match your view. Green = covered, red = open. */
+    public static void defense(GuiGraphics g, BedWatchConfig cfg, boolean demo) {
+        Detector.Defense d = demo || Detector.defense() == null
+                ? new Detector.Defense(Direction.NORTH,
+                        new boolean[]{false, true, false, false, false, false, false, true})
+                : Detector.defense();
+        begin(g, cfg.defenseSpot, DEFENSE_W, DEFENSE_H);
+        g.fill(0, 0, DEFENSE_W, DEFENSE_H, 0x90101420);
+        int open = 0;
+        for (boolean side : d.open()) if (side) open++;
+        centered(g, open == 0 ? "COVERED" : open + " OPEN", DEFENSE_W / 2, 3, open == 0 ? 0xFF40E060 : 0xFFFF5060);
+
+        g.pose().pushMatrix();
+        g.pose().translate(DEFENSE_W / 2f, 39);
+        g.pose().rotate((float) Math.toRadians(d.head().toYRot() - Detector.viewYaw())); // bed head points up at 0
+        // cells are 11px: the foot half is below the middle, the head half above it
+        int[][] sides = {{-18, 1}, {7, 1}, {-18, -12}, {7, -12}, {-5, 13}, {-5, -24}};
+        for (int i = 0; i < 6; i++) {
+            g.fill(sides[i][0], sides[i][1], sides[i][0] + 11, sides[i][1] + 11, d.open()[i] ? 0xFFE04050 : 0xFF30A860);
+        }
+        g.fill(-5, 1, 6, 12, d.open()[6] ? 0xFFE04050 : 0xFF30A860);  // on top of the foot
+        g.fill(-5, -12, 6, -1, d.open()[7] ? 0xFFE04050 : 0xFF30A860); // on top of the head
+        g.fill(-2, 4, 3, 9, cfg.bedColor);
+        g.fill(-4, -11, 5, -5, cfg.bedColor);
+        g.pose().popMatrix();
+        g.pose().popMatrix();
+    }
+
     /** Iron, gold, diamonds, emeralds, blocks and time since the match started. */
     public static void resources(GuiGraphics g, BedWatchConfig cfg, boolean demo) {
         Detector.Stock stock = demo ? new Detector.Stock(32, 8, 2, 1, 64, 125) : Detector.stock();
@@ -261,38 +299,77 @@ public final class HudRenderer {
 
     // ---- 3D views
 
-    /** The closest enemy as you would see them: their pose, held item and facing, on a dithered floor. */
+    // smoothed angles, so server updates do not make the model jitter
+    private static float camYaw, camPitch, bodyYaw, headYaw, headPitch;
+    private static int camTarget = -1;
+    private static long camTime;
+
+    /**
+     * The closest enemy seen from where you stand: a camera locked on them, on the line from your eyes,
+     * so it is behind them when you are and looks down when you are above.
+     */
     public static void camera(GuiGraphics g, BedWatchConfig cfg, boolean demo, float partial) {
         Minecraft mc = Minecraft.getInstance();
-        Detector.Focus focus = Detector.focus();
-        Player target = demo || focus == null ? mc.player : focus.player();
-        float yaw = Detector.viewYaw();
+        Detector.Focus focus = demo ? null : Detector.focus();
+        Player target = focus == null ? mc.player : focus.player();
+
+        float yaw = mc.player == null ? 0 : mc.player.getViewYRot(partial), pitch = 14;
         if (target != null && mc.player != null && target != mc.player) {
-            Vec3 me = mc.player.getPosition(partial), them = target.getPosition(partial);
-            yaw = (float) Math.toDegrees(Math.atan2(-(them.x - me.x), them.z - me.z));
+            Vec3 eye = mc.player.getEyePosition(partial), chest = target.getPosition(partial).add(0, 0.9, 0);
+            Vec3 line = chest.subtract(eye);
+            yaw = (float) Math.toDegrees(Math.atan2(-line.x, line.z));
+            pitch = (float) Math.toDegrees(Math.atan2(-line.y, Math.hypot(line.x, line.z)));
         }
         if (cfg.cameraMode == BedWatchConfig.CameraMode.SPIN) {
             long period = Math.max(1, cfg.cameraSecondsPerTurn) * 1000L;
             yaw = (System.currentTimeMillis() % period) * 360f / period;
+            pitch = 20;
         }
+
+        if (target != null) {
+            long now = System.nanoTime();
+            float body = Mth.rotLerp(partial, target.yBodyRotO, target.yBodyRot);
+            float head = Mth.rotLerp(partial, target.yHeadRotO, target.yHeadRot);
+            float look = target.getViewXRot(partial);
+            if (target.getId() != camTarget) { // new target: jump straight there
+                camTarget = target.getId();
+                camYaw = yaw;
+                camPitch = pitch;
+                bodyYaw = body;
+                headYaw = head;
+                headPitch = look;
+            } else {
+                float blend = 1 - (float) Math.exp(-(now - camTime) / 1e9 * 14);
+                camYaw = Mth.rotLerp(blend, camYaw, yaw);
+                camPitch = Mth.lerp(blend, camPitch, pitch);
+                bodyYaw = Mth.rotLerp(blend, bodyYaw, body);
+                headYaw = Mth.rotLerp(blend, headYaw, head);
+                headPitch = Mth.lerp(blend, headPitch, look);
+            }
+            camTime = now;
+        }
+        double elevation = Math.toRadians(camPitch);
 
         begin(g, cfg.cameraSpot, CAM_W, CAM_H);
         g.fill(0, 0, CAM_W, CAM_H, 0x70101420);
-        if (!demo && focus != null) {
+        if (focus != null) {
             EnemyView.draw(g, focus.blocks(), new EnemyView.BlockOrigin(focus.x(), focus.y(), focus.z()),
-                    target.getPosition(partial), yaw);
+                    target.getPosition(partial), camYaw, elevation);
         }
         centered(g, target == null ? "Closest enemy" : target.getScoreboardName(), CAM_W / 2, 3, TEXT);
-        String info = demo || focus == null ? "14m  MOVING" : focus.distance() + "m  " + doing(focus);
+        String info = focus == null ? "14m  MOVING" : focus.distance() + "m  " + doing(focus);
         centered(g, info, CAM_W / 2, CAM_H - 10, 0xFFFFD050);
         g.pose().popMatrix();
 
         if (target == null) return;
         int[] o = origin(g, cfg.cameraSpot, CAM_W, CAM_H);
         float s = cfg.cameraSpot.scale / 100f;
-        model(g, target, partial, yaw, (float) EnemyView.ELEVATION, o[0], o[1] + Math.round(12 * s),
-                o[0] + Math.round(CAM_W * s), o[1] + Math.round((CAM_H - 11) * s), (float) EnemyView.PER_BLOCK * s,
-                o[0] + (float) EnemyView.FEET_X * s, o[1] + (float) EnemyView.FEET_Y * s);
+        // keep the chest in the middle at any angle
+        double feetY = EnemyView.CENTER_Y + EnemyView.CHEST * Math.cos(elevation) * EnemyView.PER_BLOCK;
+        float relativeHead = Mth.wrapDegrees(headYaw - bodyYaw);
+        model(g, target, partial, (float) elevation, new float[]{Mth.wrapDegrees(bodyYaw - camYaw), relativeHead, headPitch},
+                o[0], o[1] + Math.round(12 * s), o[0] + Math.round(CAM_W * s), o[1] + Math.round((CAM_H - 11) * s),
+                (float) EnemyView.PER_BLOCK * s, o[0] + (float) EnemyView.CENTER_X * s, o[1] + (float) feetY * s);
     }
 
     private static String doing(Detector.Focus f) {
@@ -312,7 +389,7 @@ public final class HudRenderer {
      * All coordinates are screen pixels. Only one model per frame can be drawn this way.
      */
     @SuppressWarnings("unchecked")
-    private static void model(GuiGraphics g, Player target, float partial, float viewYaw, float elevation, int x1,
+    private static void model(GuiGraphics g, Player target, float partial, float elevation, float[] angles, int x1,
                               int y1, int x2, int y2, float perBlock, float feetX, float feetY) {
         EntityRenderer<? super Entity, ?> renderer = (EntityRenderer<? super Entity, ?>)
                 Minecraft.getInstance().getEntityRenderDispatcher().getRenderer((Entity) target);
@@ -322,7 +399,9 @@ public final class HudRenderer {
         state.outlineColor = 0;
         state.nameTag = null;
         if (state instanceof LivingEntityRenderState living) {
-            living.bodyRot = Mth.wrapDegrees(living.bodyRot - viewYaw);
+            living.bodyRot = angles[0];
+            living.yRot = angles[1];
+            living.xRot = angles[2];
         }
         Quaternionf tilt = new Quaternionf().rotateX(-elevation);
         Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI).mul(tilt);
@@ -378,7 +457,9 @@ public final class HudRenderer {
             float yaw = (float) Math.toDegrees(Math.atan2(-forward.x, forward.z));
             int[] o = origin(g, cfg.arrowCamSpot, CHASE_W, CHASE_H);
             float s = cfg.arrowCamSpot.scale / 100f;
-            model(g, victim, partial, yaw, 0.25f, o[0], o[1] + Math.round(13 * s), o[0] + Math.round(CHASE_W * s),
+            float[] angles = {Mth.wrapDegrees(Mth.rotLerp(partial, victim.yBodyRotO, victim.yBodyRot) - yaw),
+                    Mth.wrapDegrees(victim.yHeadRot - victim.yBodyRot), victim.getViewXRot(partial)};
+            model(g, victim, partial, 0.25f, angles, o[0], o[1] + Math.round(13 * s), o[0] + Math.round(CHASE_W * s),
                     o[1] + Math.round(CHASE_H * s), (float) perBlock * s, (float) (o[0] + x * s), (float) (o[1] + feet * s));
         }
         begin(g, cfg.arrowCamSpot, CHASE_W, CHASE_H);

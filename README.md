@@ -56,6 +56,13 @@ Without any dyed armor for 15 seconds, an automatically set bed is forgotten.
 - Bed is outlined instead of pointed at.
 - Resource, block and match time panel, plus a low block warning.
 
+## New in 1.4
+- Teams are matched by the flag color next to names.
+- Lobby mode: while you hold a bed item and white wool, the HUD stays hidden.
+- Enemy view follows the line from your eyes to them; blocks in the way become dotted outlines.
+- Bed defense checker, Tab team panel, optional shop reminder.
+- Outline on enemies near your bed, hidden by walls.
+
 ## Limits
 - The server only sends you nearby entities (often around 48 blocks). If you are far from your bed,
   the mod cannot see who is there.

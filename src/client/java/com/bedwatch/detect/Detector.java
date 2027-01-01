@@ -18,6 +18,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -39,6 +40,10 @@ public final class Detector {
     public record Shot(Entity arrow, Vec3 velocity, Player victim, String heading, String direction,
                        int distance, int danger, long seen) {}
     private static Stock stock;
+    private static Defense defense;
+    private static boolean lobby;
+    private static long blockGraceUntil;
+    private static boolean blockWarned, shopReminded;
     private static long matchStart;
     private static int lastBlocks;
     public record Banner(AlertType type, String text, long start, long until) {}
@@ -78,6 +83,11 @@ public final class Detector {
     public static Focus focus() { return focus; }
     public static List<Shot> shots() { return shots; }
     public static Stock stock() { return stock; }
+    public static Defense defense() { return defense; }
+    public static boolean inLobby() { return lobby; }
+
+    /** open: left/right of the foot half, left/right of the head half, foot end, head end, top of foot, top of head. */
+    public record Defense(Direction head, boolean[] open) {}
     /** The shot the chase camera follows. Held for 1.5s after it lands so you can see it. */
     public static Shot chase() { return chase != null && now - chaseSeen <= 30 ? chase : null; }
     public static boolean highlighting() { return bed != null && highlightUntil > now; }
@@ -158,9 +168,24 @@ public final class Detector {
         threats.clear();
         focus = null;
         shots.clear();
+        defense = null;
         proximity = null;
         Player me = mc.player;
         if (!cfg.enabled || me == null || mc.level == null || me.isSpectator() || !me.isAlive()) return;
+
+        lobby = cfg.lobbyMode && holdsLobbyItems(me);
+        if (lobby) { // choosing a team: forget the last match and stay quiet
+            bed = null;
+            openFaces = null;
+            spawnColor = null;
+            manualBed = false;
+            highlightUntil = 0;
+            stock = null;
+            defense = null;
+            banners.clear();
+            matchStart = now;
+            return;
+        }
 
         autoBed(mc, me, cfg);
         if (highlighting()) outline(mc);
@@ -217,6 +242,12 @@ public final class Detector {
             double toMe = flatDistance(p.position(), me.position(), cfg);
             double toBed = bedPos == null ? Double.MAX_VALUE : flatDistance(p.position(), bedPos, cfg);
 
+            if (toBed <= cfg.bedRadius && cfg.nearBedOutline) {
+                // depth tested, so walls hide it
+                try (var ignored = mc.collectPerTickGizmos()) {
+                    Gizmos.cuboid(p.getBoundingBox().inflate(0.08), GizmoStyle.stroke(cfg.nearBedColor, 3f));
+                }
+            }
             if (toBed <= cfg.bedRadius) {
                 raise(AlertType.BED_INTRUDER, name, name + " is " + (int) toBed + "m from your BED");
             }
@@ -252,10 +283,10 @@ public final class Detector {
         if (closest != null) {
             int bx = Mth.floor(closest.getX()) - 3, by = Mth.floor(closest.getY() + 0.01) - 3,
                     bz = Mth.floor(closest.getZ()) - 3;
-            int[][][] around = new int[7][5][7];
+            int[][][] around = new int[7][7][7];
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
             for (int x = 0; x < 7; x++) {
-                for (int y = 0; y < 5; y++) {
+                for (int y = 0; y < 7; y++) {
                     for (int z = 0; z < 7; z++) {
                         BlockState block = mc.level.getBlockState(at.set(bx + x, by + y, bz + z));
                         if (block.isAir() || block.canBeReplaced()) continue;
@@ -292,6 +323,7 @@ public final class Detector {
             return;
         }
         BlockPos other = bed.relative(BedBlock.getConnectedDirection(state));
+        defense = defense(mc.level, state);
         Set<String> open = new HashSet<>();
         for (BlockPos half : new BlockPos[]{bed, other}) {
             for (Direction side : new Direction[]{Direction.UP, Direction.NORTH, Direction.SOUTH,
@@ -492,6 +524,29 @@ public final class Detector {
         }
     }
 
+    private static boolean holdsLobbyItems(Player me) {
+        boolean bedItem = false, wool = false;
+        for (int i = 0; i < me.getInventory().getContainerSize(); i++) {
+            ItemStack item = me.getInventory().getItem(i);
+            if (item.getItem() instanceof BlockItem block && block.getBlock() instanceof BedBlock) bedItem = true;
+            if (item.is(Items.WHITE_WOOL)) wool = true;
+        }
+        return bedItem && wool;
+    }
+
+    private static Defense defense(Level level, BlockState state) {
+        Direction head = state.getValue(BedBlock.FACING);
+        BlockPos foot = state.getValue(BedBlock.PART) == BedPart.FOOT ? bed : bed.relative(head.getOpposite());
+        BlockPos top = foot.relative(head);
+        BlockPos[] around = {
+                foot.relative(head.getCounterClockWise()), foot.relative(head.getClockWise()),
+                top.relative(head.getCounterClockWise()), top.relative(head.getClockWise()),
+                foot.relative(head.getOpposite()), top.relative(head), foot.above(), top.above()};
+        boolean[] open = new boolean[around.length];
+        for (int i = 0; i < around.length; i++) open[i] = level.getBlockState(around[i]).canBeReplaced();
+        return new Defense(head, open);
+    }
+
     private static void countStock(Player me, BedWatchConfig cfg) {
         int iron = 0, gold = 0, diamond = 0, emerald = 0, blocks = 0;
         for (int i = 0; i < me.getInventory().getContainerSize(); i++) {
@@ -503,9 +558,25 @@ public final class Detector {
             else if (item.getItem() instanceof BlockItem) blocks += item.getCount();
         }
         stock = new Stock(iron, gold, diamond, emerald, blocks, (int) ((now - matchStart) / 20));
-        // only once, at the moment you drop below the limit
-        if (cfg.lowBlockWarning && blocks > 0 && blocks < cfg.lowBlockCount && lastBlocks >= cfg.lowBlockCount) {
+        // Buying gives blocks in steps, so wait a moment after the count goes up
+        if (blocks > lastBlocks) blockGraceUntil = now + cfg.lowBlockDelaySeconds * 20L;
+        if (blocks == 0 || blocks >= cfg.lowBlockCount) {
+            blockWarned = false;
+        } else if (cfg.lowBlockWarning && !blockWarned && now >= blockGraceUntil) {
             raise(AlertType.LOW_BLOCKS, "blocks" + now, "Only " + blocks + " blocks left");
+            blockWarned = true;
+        }
+        int money = switch (cfg.shopItem) {
+            case IRON -> iron;
+            case GOLD -> gold;
+            case DIAMOND -> diamond;
+            case EMERALD -> emerald;
+        };
+        if (money < cfg.shopAmount) {
+            shopReminded = false;
+        } else if (cfg.shopReminder && !shopReminded) {
+            raise(AlertType.SHOP, "shop" + now, "You have " + money + " " + cfg.shopItem.name().toLowerCase());
+            shopReminded = true;
         }
         lastBlocks = blocks;
     }

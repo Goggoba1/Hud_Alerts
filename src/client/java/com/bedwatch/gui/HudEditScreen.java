@@ -34,7 +34,8 @@ public class HudEditScreen extends Screen {
                 new Element(c.pointerSpot, HudRenderer.POINTER_W, HudRenderer.POINTER_H, "Pointer"),
                 new Element(c.arrowFeedSpot, HudRenderer.FEED_W, HudRenderer.FEED_H, "Arrows"),
                 new Element(c.arrowCamSpot, HudRenderer.CHASE_W, HudRenderer.CHASE_H, "Arrow cam"),
-                new Element(c.resourceSpot, HudRenderer.STOCK_W, HudRenderer.STOCK_H, "Resources")};
+                new Element(c.resourceSpot, HudRenderer.STOCK_W, HudRenderer.STOCK_H, "Resources"),
+                new Element(c.defenseSpot, HudRenderer.DEFENSE_W, HudRenderer.DEFENSE_H, "Bed checker")};
     }
 
     @Override
@@ -69,6 +70,7 @@ public class HudEditScreen extends Screen {
         BedWatchConfig c = BedWatchConfig.get();
         HudRenderer.radar(g, c, true, 1);
         HudRenderer.resources(g, c, true);
+        HudRenderer.defense(g, c, true);
         HudRenderer.meter(g, c, new Detector.Proximity(8, 20, 1, "BEHIND", true));
         HudRenderer.bannerPreview(g, c);
         HudRenderer.camera(g, c, true, 1);

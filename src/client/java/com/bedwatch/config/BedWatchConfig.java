@@ -18,6 +18,7 @@ public class BedWatchConfig {
     public enum BeepTarget { BED, ME, WHICHEVER_IS_CLOSER }
     public enum RadarMode { FOLLOW_MY_VIEW, NORTH_UP }
     public enum CameraMode { AS_I_SEE_THEM, SPIN }
+    public enum ShopItem { IRON, GOLD, DIAMOND, EMERALD }
 
     // General
     public boolean enabled = true;
@@ -39,6 +40,7 @@ public class BedWatchConfig {
     public int holdingRadius = 24;
 
     // Teams
+    public boolean useFlagColor = true;
     public boolean useArmorColor = true;
     public boolean useScoreboardTeam = true;
     public boolean useNameColor = true;
@@ -71,7 +73,17 @@ public class BedWatchConfig {
     // Resource counter and block warning
     public boolean resourcePanel = true;
     public boolean lowBlockWarning = true;
-    public int lowBlockCount = 16;
+    public int lowBlockCount = 10;
+    public int lowBlockDelaySeconds = 5;
+    public boolean lobbyMode = true;
+    public boolean bedChecker = true;
+    public boolean tabPanel = true;
+    public boolean nearBedOutline = true;
+    public int nearBedColor = 0xFFFF3030;
+    public boolean shopReminder = false;
+    public ShopItem shopItem = ShopItem.IRON;
+    public int shopAmount = 40;
+    public HudSpot defenseSpot = new HudSpot(0.30f, 0.995f, 100);
     public HudSpot resourceSpot = new HudSpot(0.5f, 0.82f, 100);
     public int layoutVersion = 0;
 
@@ -156,6 +168,7 @@ public class BedWatchConfig {
         arrowFeedSpot = new HudSpot(0.995f, 0.73f, 100);
         arrowCamSpot = new HudSpot(0.995f, 1.0f, 100);
         resourceSpot = new HudSpot(0.5f, 0.82f, 100);
+        defenseSpot = new HudSpot(0.30f, 0.995f, 100);
     }
 
     public AlertSettings alert(AlertType type) {
@@ -183,6 +196,10 @@ public class BedWatchConfig {
         if (instance.layoutVersion < 3) {
             instance.resetLayout();
             instance.layoutVersion = 3;
+        }
+        if (instance.layoutVersion < 4) {
+            if (instance.lowBlockCount == 16) instance.lowBlockCount = 10; // old default
+            instance.layoutVersion = 4;
         }
         for (AlertType t : AlertType.values()) instance.alert(t);
         save();
