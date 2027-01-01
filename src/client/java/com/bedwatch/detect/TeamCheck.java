@@ -24,7 +24,7 @@ public final class TeamCheck {
         if (cfg.teammates.stream().anyMatch(n -> n.equalsIgnoreCase(name))) return true;
 
         // The flag icon next to each name shows the chosen team, so it wins over everything else
-        if (cfg.useFlagColor) {
+        if (cfg.useFlagColor && flagsDiffer()) {
             Integer mine = flagColor(me);
             Integer theirs = flagColor(other);
             if (mine != null && theirs != null) return mine.equals(theirs);
@@ -43,6 +43,25 @@ public final class TeamCheck {
             return a == b && a != ChatFormatting.WHITE && a != ChatFormatting.RESET;
         }
         return false;
+    }
+
+    private static long checkedAt;
+    private static boolean differ;
+
+    /**
+     * If every flag reads as the same color (say the icon is a pre-colored picture), the color tells us
+     * nothing, and trusting it would mark every enemy as a teammate. Checked once a second.
+     */
+    private static boolean flagsDiffer() {
+        long time = System.currentTimeMillis();
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        if (connection == null || time - checkedAt < 1000) return differ;
+        checkedAt = time;
+        differ = connection.getListedOnlinePlayers().stream()
+                .map(info -> flagColor(tabName(info)))
+                .filter(color -> color != null)
+                .distinct().limit(2).count() == 2;
+        return differ;
     }
 
     /** Color of the flag next to a name (tab list first, then name tag), or null. */
